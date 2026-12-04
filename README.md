@@ -1,5 +1,9 @@
 # MobTrack (FYP prototype, ~60% functional)
 
+
+Figma file (view and inspect): https://www.figma.com/design/oUACtvQPPkQ3RCVLVI3K7b/2023-ARID-3887-SAAD-ABDULLAH-SHAHZAD-s-team-library--Copy-?t=76DTNeeALkkl0uPi-1
+
+
 Drone-footage crowd monitoring. React (Vite, .jsx) frontend + FastAPI/SQLModel/SQLite backend.
 Three roles: **base station**, **police station**, **field officer**. Crowd/drone data is simulated
 (`tick()` in `backend/main.py`) until the ML model replaces it next semester.
