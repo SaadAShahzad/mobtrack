@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useApi } from '../api.js'
 import Shell from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
+import AnalyzeBox from '../components/AnalyzeBox.jsx'
 import { Battery, Loading, Pill, droneText, droneTone } from '../components/ui.jsx'
 
 export default function Feeds() {
@@ -41,6 +42,7 @@ export default function Feeds() {
             <div style={{ margin: '10px 0' }}><Battery value={d.battery} /></div>
             <p className="tiny">{mob ? `Tracking Mob ${mob.label} · ~${mob.headcount} people` : d.task}</p>
             {mob && <button className="btn" onClick={() => nav(`/mobs/${mob.id}`)}>View zone & feed</button>}
+            {mob && <AnalyzeBox mob={mob} onDone={mobs.reload} />}
           </div>
         )
       })}

@@ -23,6 +23,16 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
+// Send a file (photo or video) to the backend. Same as api(), but the body is a form, not JSON.
+export async function upload(path, file) {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(BASE + path, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: form })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data?.detail || `Upload failed (${res.status})`)
+  return data
+}
+
 // Fetch on mount and refresh every `every` ms (the drones report about every 8 s).
 export function useApi(path, every = 8000) {
   const [data, setData] = useState(null)

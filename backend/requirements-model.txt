@@ -1,0 +1,4 @@
+# Crowd-counting model. Install once, after the main requirements:   pip install -r requirements-model.txt
+# "ultralytics" brings YOLOv8, OpenCV and numpy (a big download, a few hundred MB, because it includes PyTorch).
+# Without this file installed the app still runs: the "Count people" button just shows an error message.
+ultralytics

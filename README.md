@@ -1,9 +1,5 @@
 # MobTrack (FYP prototype, ~60% functional)
 
-
-Figma file (view and inspect): https://www.figma.com/design/oUACtvQPPkQ3RCVLVI3K7b/2023-ARID-3887-SAAD-ABDULLAH-SHAHZAD-s-team-library--Copy-?t=76DTNeeALkkl0uPi-1
-
-
 Drone-footage crowd monitoring. React (Vite, .jsx) frontend + FastAPI/SQLModel/SQLite backend.
 Three roles: **base station**, **police station**, **field officer**. Crowd/drone data is simulated
 (`tick()` in `backend/main.py`) until the ML model replaces it next semester.
@@ -45,8 +41,44 @@ Open on a phone-sized window (or Chrome DevTools device mode) to match the Figma
 
 - `backend/models.py` tables from the ERD (BaseStation, Drone, Mob + parent split, RedZone, Alert, Unit, Dispatch, MobLog, User)
 - `backend/main.py` all routes + simulation; `backend/seed.py` demo data
-- `frontend/src/pages/*.jsx` one page per screen; `components/MapView.jsx` is an SVG stand-in for Google Maps
+- `frontend/src/pages/*.jsx` one page per screen; `components/MapView.jsx` picks the map (OpenStreetMap, Google or SVG)
+
+## Map (OpenStreetMap by default, Google optional)
+
+`MapView.jsx` is the only map component the pages use. It picks one of three maps:
+
+1. **OpenStreetMap** (`OsmMap.jsx`): the normal map. Free, no key, no card. Needs internet for the map tiles.
+2. **Google Maps** (`GoogleMap.jsx`): used only if `frontend/.env` has `VITE_GOOGLE_MAPS_KEY=...` and Google accepts it.
+3. **SVG map** (`SvgMap.jsx`): drawn by us, shown automatically when there is no internet, so the demo never breaks.
+
+After pulling this version run `npm install` once in `frontend/` (it adds the `leaflet` package).
+
+To place the demo in your own city, change `TOP_LEFT` in `frontend/src/geo.js` (the one place that turns the
+0-100 grid into latitude / longitude).
+
+For a Google key: console.cloud.google.com -> create a project -> enable **Maps JavaScript API** -> Credentials ->
+API key (billing card required), paste after `VITE_GOOGLE_MAPS_KEY=` in `.env`, restart `npm run dev`.
+
+How it fits together: `MapView` (chooses) -> `OsmMap` / `GoogleMap` / `SvgMap` (draws) -> `geo.js` (grid to lat/lng).
+
+## Crowd model (counts people in a drone photo or video)
+
+`backend/crowd_model.py` finds every person in a photo with a small pretrained detector (YOLOv8 nano) and counts
+the boxes. If YOLO is not installed it falls back to OpenCV's built-in detector. It is not accurate on very dense
+crowds, but it is real and it runs on a laptop CPU.
+
+1. Install once (a big download): `cd backend`, activate the venv, then `pip install -r requirements.txt`
+   (this now includes `python-multipart`) and `pip install -r requirements-model.txt`.
+2. Restart the backend. The first count downloads the 6 MB YOLO weights (needs internet once), then it works offline.
+3. In the app, open a mob (tap it on the map, or use the Drone Feeds page) and press **Count people**. Pick a
+   crowd photo or an MP4 from `backend/samples/`.
+4. The mob's headcount changes to the model's count, the picture shows a box around each person, and the new
+   number feeds the risk rules (combined size, recommended officers) and the dispatch screens. The model count is
+   kept for 2 minutes before the simulator starts moving the numbers again.
+
+Where it lives: `crowd_model.py` (the model), `POST /mobs/{id}/analyze` and `GET /model/status` in `main.py`,
+`frontend/src/components/AnalyzeBox.jsx` (the button). Annotated pictures are saved in `backend/frames/`.
 
 ## Not done yet (next)
 
-Real drone video/model feed, Google Maps, push notifications, WebSockets (polling every 8 s now), password hashing with salt/JWT, tests.
+A model trained for dense drone crowds, live video streaming, push notifications, WebSockets (polling every 8 s now), password hashing with salt/JWT, tests.

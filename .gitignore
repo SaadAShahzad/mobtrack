@@ -6,3 +6,4 @@ mobtrack.db
 node_modules/
 dist/
 .env
+backend/frames/

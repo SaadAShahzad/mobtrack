@@ -54,6 +54,8 @@ Password for all demo users is `demo123`.
 | GET /zones | all | `x,y,w,h` on a 0-100 map grid, `kind` red or watch |
 | GET /risk | base, police | convergence per zone: `level, combined, eta_min, recommended_officers, mobs[]` |
 | GET /alerts | base, police | police see crowd alerts, base sees drone/coverage alerts |
+| POST /mobs/{id}/analyze | base, police | multipart form with `file` (photo or video). Runs the crowd model, updates the headcount, returns `{count, previous, engine, annotated_url}`. The picture is at `{base url}{annotated_url}` |
+| GET /model/status | all | which model packages are installed |
 | POST /alerts/{id}/resolve | base, police | dismiss |
 | GET /history?q= | base, police | resolved alerts (search by zone/title) |
 | GET /units, GET /stations | base, police | |

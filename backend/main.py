@@ -2,18 +2,29 @@ import asyncio
 import math
 import random
 import secrets
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import Session, SQLModel, create_engine, select
 
+import crowd_model
 from models import (utcnow_naive, Alert, BaseStation, Dispatch, Drone, Mob, MobLog, RedZone, Unit, User)
 from seed import hash_pw, seed
 
 engine = create_engine("sqlite:///mobtrack.db", connect_args={"check_same_thread": False})
+
+# Annotated photos made by the crowd model are saved here and served at /frames/...
+FRAMES_DIR = Path(__file__).parent / "frames"
+FRAMES_DIR.mkdir(exist_ok=True)
+
+# mob id -> time until which the real model count is kept (tick() must not overwrite it with fake numbers)
+MODEL_LOCK: dict[int, float] = {}
 
 
 def get_session():
@@ -27,8 +38,9 @@ def tick():
     with Session(engine) as s:
         zones = {z.id: z for z in s.exec(select(RedZone)).all()}
         for m in s.exec(select(Mob).where(Mob.status == "tracking")).all():
-            m.prev_headcount = m.headcount
-            m.headcount = max(10, m.headcount + random.randint(-4, 9))
+            if MODEL_LOCK.get(m.id, 0) < time.time():   # a count from the real model is kept for 2 minutes
+                m.prev_headcount = m.headcount
+                m.headcount = max(10, m.headcount + random.randint(-4, 9))
             if m.tx is not None:
                 dx, dy = m.tx - m.x, m.ty - m.y
                 dist = math.hypot(dx, dy)
@@ -81,6 +93,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="MobTrack API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.mount("/frames", StaticFiles(directory=FRAMES_DIR), name="frames")
 
 
 # ---------------------------------------------------------------- auth
@@ -234,6 +247,38 @@ def get_mob(mob_id: int, session: Session = Depends(get_session), user: User = D
     first = out["log"][0]["headcount"] if out["log"] else m.headcount
     out["change_window"] = m.headcount - first
     return out
+
+
+# ---------------------------------------------------------------- crowd model
+@app.get("/model/status")
+def model_status(user: User = Depends(current_user)):
+    """Which model packages are installed (the app shows this so you know what will run)."""
+    return crowd_model.status()
+
+
+@app.post("/mobs/{mob_id}/analyze")
+def analyze_mob(mob_id: int, file: UploadFile = File(...), session: Session = Depends(get_session),
+                user: User = Depends(need("base", "police"))):
+    """Upload a drone photo or video: the model counts the people and the mob's headcount is updated.
+    (A plain `def`, not `async def`, so FastAPI runs this slow job in a worker thread and the app stays responsive.)"""
+    m = session.get(Mob, mob_id)
+    if not m:
+        raise HTTPException(404, "Mob not found")
+    try:
+        result = crowd_model.analyze(file.file.read())
+    except ValueError as e:                      # unreadable file
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:                    # model packages missing
+        raise HTTPException(503, str(e))
+    previous = m.headcount
+    m.prev_headcount, m.headcount = previous, result["count"]
+    session.add(m)
+    session.add(MobLog(mob_id=m.id, headcount=m.headcount, x=m.x, y=m.y))
+    session.commit()
+    MODEL_LOCK[m.id] = time.time() + 120          # keep this real count for 2 minutes
+    (FRAMES_DIR / f"mob_{m.id}.jpg").write_bytes(result["jpeg"])
+    return {"count": result["count"], "previous": previous, "engine": result["engine"],
+            "annotated_url": f"/frames/mob_{m.id}.jpg?t={int(time.time())}"}
 
 
 @app.get("/zones")

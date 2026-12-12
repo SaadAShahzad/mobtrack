@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 import { useApi } from '../api.js'
 import Shell from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
+import AnalyzeBox from '../components/AnalyzeBox.jsx'
 import { Kv, Loading, Pill } from '../components/ui.jsx'
 
 function Chart({ log }) {
@@ -34,6 +35,7 @@ export default function ZoneDetail() {
         <p className="tiny">{m.drone_label ? `${m.drone_label} · ` : ''}updated just now</p>
       </div>
       <MapView mobs={[m]} zones={zones.data} linkMobs={false} height={240} />
+      <AnalyzeBox mob={m} onDone={mob.reload} />
       <div className="card"><h3>Crowd size, recent readings</h3><Chart log={m.log} /></div>
       <div className="card"><h3>Track information</h3>
         <div className="grid2">
